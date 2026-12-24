@@ -183,6 +183,7 @@ object FrmMain: TFrmMain
     Max = 30
     Position = 5
     TabOrder = 7
+    OnClick = UpDownFontSizeClick
   end
   object BtnApplyFont: TButton
     Left = 641

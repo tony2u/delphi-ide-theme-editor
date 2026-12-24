@@ -194,6 +194,7 @@ type
     procedure LvIDEVersionsChange(Sender: TObject; Item: TListItem; Change: TItemChange);
     procedure CbElementChange(Sender: TObject);
     procedure CbIDEFontsChange(Sender: TObject);
+    procedure UpDownFontSizeClick(Sender: TObject; Button: TUDBtnType);
     procedure CblForegroundChange(Sender: TObject);
     procedure BtnApplyFontClick(Sender: TObject);
     procedure FormShow(Sender: TObject);
@@ -900,10 +901,18 @@ begin
   if not FLoading and (FDITEThemes.Count > 0) then
   begin
     SynEditCode.Font.Name := CbIDEFonts.Text;
-    SynEditCode.Font.Size := StrToInt(EditFontSize.Text);
+    SynEditCode.Font.Size := UpDownFontSize.Position;
     BtnApplyFont.Enabled := True;
     RefreshPasSynEdit;
   end;
+end;
+
+procedure TFrmMain.UpDownFontSizeClick(Sender: TObject; Button: TUDBtnType);
+begin
+  // TUpDown updates its buddy text without firing TEdit.OnChange in some
+  // VCL versions, so update the preview and enable Apply Font explicitly.
+  EditFontSize.Text := IntToStr(UpDownFontSize.Position);
+  CbIDEFontsChange(nil);
 end;
 
 procedure TFrmMain.LoadNCControls;
@@ -1523,6 +1532,8 @@ begin
     else if IDEData.IDEType in [TSupportedIDEs.D6StudioIDE, TSupportedIDEs.RAD6StudioIDE] then
       UpDownFontSize.Position := GetStudioIDEFontSize(IDEData);
 
+    EditFontSize.Text := IntToStr(UpDownFontSize.Position);
+
     if CbIDEFonts.Items.Count > 0 then
       if IDEData.IDEType = TSupportedIDEs.DelphiIDE then
         CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetDelphiIDEFontName(IDEData))
@@ -1532,7 +1543,7 @@ begin
         CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetStudioIDEFontName(IDEData));
 
     CbIDEFontsChange(nil);
-    BtnApplyFont.Enabled := False;
+    BtnApplyFont.Enabled := True;
 
     // BtnImportRegTheme.Visible:=not DelphiIsOldVersion(DelphiVersion) and (IDEData.IDEType=TSupportedIDEs.DelphiIDE);
     // BtnExportToLazarusTheme.Visible:=(IDEData.IDEType=TSupportedIDEs.LazarusIDE);
@@ -1665,6 +1676,8 @@ var
 begin
   if not FLoading and (ComboBoxExIDEs.ItemIndex >= 0) then
   begin
+    FLoading := True;
+    try
     CurrentThemeName := '';
     if IDEData.IDEType in [TSupportedIDEs.DelphiIDE, TSupportedIDEs.D6StudioIDE,
       TSupportedIDEs.RAD6StudioIDE] then
@@ -1707,6 +1720,8 @@ begin
       CurrentThemeName := GetStudioIDEThemeName(IDEData);
     end;
 
+    EditFontSize.Text := IntToStr(UpDownFontSize.Position);
+
     if CbIDEFonts.Items.Count > 0 then
       if IDEData.IDEType = TSupportedIDEs.DelphiIDE then
         CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetDelphiIDEFontName(IDEData))
@@ -1716,9 +1731,6 @@ begin
         CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetSMSIDEFontName)
       else if IDEData.IDEType in [TSupportedIDEs.D6StudioIDE, TSupportedIDEs.RAD6StudioIDE] then
         CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetStudioIDEFontName(IDEData));
-
-    CbIDEFontsChange(nil);
-    BtnApplyFont.Enabled := False;
 
     // BtnImportRegTheme.Visible:=not DelphiIsOldVersion(DelphiVersion) and (IDEData.IDEType=TSupportedIDEs.DelphiIDE);
     // BtnExportToLazarusTheme.Visible:=(IDEData.IDEType=TSupportedIDEs.LazarusIDE);
@@ -1741,6 +1753,11 @@ begin
       CbElement.ItemIndex := 0;
       LoadValuesElements;
     end;
+    finally
+      FLoading := False;
+    end;
+    CbIDEFontsChange(nil);
+    BtnApplyFont.Enabled := True;
   end;
 end;
 
