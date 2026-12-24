@@ -37,7 +37,7 @@ uses
 type
   TDelphiVersions = (
     {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
-    Delphi5, Delphi6,
+    Delphi5, Delphi6, CppBuilder6,
     {$ENDIF}
     Delphi7, Delphi8, Delphi2005, Delphi2006, Delphi2007, Delphi2009, Delphi2010,
     DelphiXE, DelphiXE2, DelphiXE3, DelphiXE4, DelphiXE5, Appmethod, DelphiXE6,
@@ -65,8 +65,8 @@ type
 
 const
 {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
-  DelphiOldVersions = 2;
-  DelphiOldVersionNumbers: array [0 .. DelphiOldVersions - 1] of TDelphiVersions = (Delphi5, Delphi6);
+  DelphiOldVersions = 3;
+  DelphiOldVersionNumbers: array [0 .. DelphiOldVersions - 1] of TDelphiVersions = (Delphi5, Delphi6, CppBuilder6);
 
   DelphiOldColorsCount = 16;
 
@@ -95,7 +95,7 @@ const
 {$ENDIF}
   DelphiVersionsNames: array [TDelphiVersions] of string = (
 {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
-    'Delphi 5', 'Delphi 6',
+    'Delphi 5', 'Delphi 6', 'C++Builder 6',
 {$ENDIF}
     'Delphi 7', 'Delphi 8', 'BDS 2005', 'BDS 2006', 'RAD Studio 2007',
     'RAD Studio 2009', 'RAD Studio 2010', 'RAD Studio XE', 'RAD Studio XE2',
@@ -109,6 +109,7 @@ const
 {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
     13, // 'Delphi 5',
     14, // 'Delphi 6',
+    14, // 'C++Builder 6',
 {$ENDIF}
     15, // 'Delphi 7',
     16, // 'Delphi 8',
@@ -138,7 +139,7 @@ const
 
   DelphiVCLStylesPaths: array [TDelphiVersions] of string = (
 {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
-    '', '',
+    '', '', '',
 {$ENDIF}
     '', '', '', '', '', '', '', '',
     'RAD Studio\9.0\Styles',
@@ -202,6 +203,7 @@ const
 {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
     '\Software\Borland\Delphi\5.0',
     '\Software\Borland\Delphi\6.0',
+    '\Software\Borland\C++Builder\6.0',
 {$ENDIF}
     '\Software\Borland\Delphi\7.0',
     '\Software\Borland\BDS\2.0',
@@ -233,6 +235,7 @@ const
 {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
     '\Software\Borland\%s\5.0', // Delphi
     '\Software\Borland\%s\6.0', // Delphi
+    '\Software\Borland\%s\6.0', // C++Builder
 {$ENDIF}
     '\Software\Borland\%s\7.0', // Delphi
     '\Software\Borland\%s\2.0', // BDS
@@ -264,6 +267,7 @@ const
 {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
     5, // 'Delphi 5',
     6, // 'Delphi 6',
+    6, // 'C++Builder 6',
 {$ENDIF}
     7, // 'Delphi 7',
     2, // 'Delphi 8',
@@ -296,6 +300,7 @@ const
 {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
     OldBorland, // 'Delphi 5',
     OldBorland, // 'Delphi 6',
+    OldBorland, // 'C++Builder 6',
 {$ENDIF}
     OldBorland, // 'Delphi 7',
     Borland, // 'Delphi 8',
@@ -490,11 +495,23 @@ Var
   VersionData: TDelphiVersionData;
   DelphiComp: TDelphiVersions;
   LKey, FileName: string;
-  Found: Boolean;
+  Found, Duplicate: Boolean;
   RootKey: HKEY;
   BDSKeys: TStrings;
-  i, j: Integer;
+  i, j, k: Integer;
   BDSKeysItems: Array [0 .. MaxBDSKeysItem - 1] of TBDSKeysItem;
+
+  function ExpectedProductSubKey(AVersion: TDelphiVersions): string;
+  begin
+    Result := '';
+  {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
+    if AVersion = CppBuilder6 then
+      Result := 'C++Builder'
+    else if AVersion in [Delphi5, Delphi6, Delphi7] then
+      Result := 'Delphi';
+  {$ENDIF}
+  end;
+
 begin
   BDSKeys := TStringList.Create;
   try
@@ -534,6 +551,10 @@ begin
             (DelphiRegPathNumbers[DelphiComp] >= BDSKeysItems[j].MinValue) and
             (DelphiRegPathNumbers[DelphiComp] <= BDSKeysItems[j].MaxValue) then
           begin
+            if (ExpectedProductSubKey(DelphiComp) <> '') and
+              not SameText(BDSKeys[i], ExpectedProductSubKey(DelphiComp)) then
+              Continue;
+
             RootKey := HKEY_CURRENT_USER;
             // LKey    := DelphiRegPaths[DelphiComp];
             LKey := Format(DelphiCustomRegPaths[DelphiComp], [BDSKeys[i]]);
@@ -560,12 +581,23 @@ begin
 
             if Found then
             begin
+              Duplicate := False;
+              for k := 0 to AList.Count - 1 do
+                if SameText(AList[k].Path, FileName) then
+                begin
+                  Duplicate := True;
+                  Break;
+                end;
+              if Duplicate then
+                Continue;
+
               VersionData := TDelphiVersionData.Create;
               VersionData.FPath := FileName;
               VersionData.FRegKey := LKey;
               VersionData.FVersion := DelphiComp;
               VersionData.FName := DelphiVersionsNames[DelphiComp];
-              if not SameText(BDSKeys[i], 'BDS') then
+              if not SameText(BDSKeys[i], 'BDS') and not SameText(BDSKeys[i], 'Delphi') and
+                not SameText(BDSKeys[i], 'C++Builder') then
                 VersionData.FName := DelphiVersionsNames[DelphiComp] + ' (' + BDSKeys[i] + ')';
 
               VersionData.FIDEType := TSupportedIDEs.DelphiIDE;

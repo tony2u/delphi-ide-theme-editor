@@ -24,10 +24,12 @@ unit DITE.SupportedIDEs;
 interface
 
 type
-  TSupportedIDEs = (DelphiIDE, LazarusIDE, SMSIDE, AppMethodIDE);
+  TSupportedIDEs = (DelphiIDE, LazarusIDE, SMSIDE, AppMethodIDE,
+    D6StudioIDE, RAD6StudioIDE);
 
 const
-  ListSupportedIDEs: array [TSupportedIDEs] of string = ('Delphi IDE', 'Lazarus IDE', 'Smart Mobile Studio IDE', 'AppMethod IDE');
+  ListSupportedIDEs: array [TSupportedIDEs] of string = ('Delphi IDE', 'Lazarus IDE',
+    'Smart Mobile Studio IDE', 'AppMethod IDE', 'D6 Studio', 'RAD Studio 6');
 
 implementation
 

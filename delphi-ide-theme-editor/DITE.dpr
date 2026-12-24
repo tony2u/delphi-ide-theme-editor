@@ -12,6 +12,8 @@ uses
   DITE.Main in 'DITE.Main.pas' {FrmMain},
   DITE.DelphiIDEHighlight in 'Units\DITE.DelphiIDEHighlight.pas',
   DITE.DelphiVersions in 'Units\DITE.DelphiVersions.pas',
+  DITE.StudioVersions in 'Units\DITE.StudioVersions.pas',
+  DITE.StudioThemes in 'Units\DITE.StudioThemes.pas',
   DITE.HSLUtils in 'Units\DITE.HSLUtils.pas',
   DITE.HueSat in 'Units\DITE.HueSat.pas' {FrmHueSat},
   DITE.Registry in 'Units\DITE.Registry.pas',

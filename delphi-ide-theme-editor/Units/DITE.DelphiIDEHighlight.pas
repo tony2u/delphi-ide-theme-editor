@@ -176,6 +176,7 @@ type
 
   function ExistDelphiIDEThemeToImport(ADelphiVersionData: TDelphiVersionData): Boolean;
   function IsValidDelphiIDETheme(ATheme: TIDETheme): Boolean;
+  procedure FillMissingThemeElements(var ATheme: TIDETheme);
 
 implementation
 
@@ -195,6 +196,102 @@ uses
   DITE.Registry;
 
 {$R DefaultThemes.RES}
+
+function ParseThemeBool(const S: string): Boolean;
+var
+  Text: string;
+begin
+  Text := LowerCase(Trim(S));
+  Result := (Text = 'true') or (Text = '1') or (Text = '-1') or (Text = 'yes');
+end;
+
+function RegHighlightElementName(ADelphiVersionData: TDelphiVersionData;
+  Element: TIDEHighlightElements): string;
+begin
+  Result := IDEHighlightElementsNames[Element];
+{$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
+  // C++Builder 6 uses "Integer" where Delphi 6 uses "Number"
+  if (ADelphiVersionData.Version = CppBuilder6) and
+    (Element = TIDEHighlightElements.Number) then
+    Result := 'Integer';
+{$ENDIF}
+end;
+
+procedure FillMissingThemeElements(var ATheme: TIDETheme);
+var
+  Element: TIDEHighlightElements;
+
+  function IsEmpty(const Item: TItemIDEHighlightElementsAttributes): Boolean;
+  begin
+    Result := (Trim(Item.ForegroundColorNew) = '') or (Trim(Item.BackgroundColorNew) = '');
+  end;
+
+  procedure CopyIfEmpty(ToElement, FromElement: TIDEHighlightElements);
+  begin
+    if IsEmpty(ATheme[ToElement]) and not IsEmpty(ATheme[FromElement]) then
+      ATheme[ToElement] := ATheme[FromElement];
+  end;
+
+begin
+  CopyIfEmpty(AdditionalSearchMatchHighlight, SearchMatch);
+  CopyIfEmpty(BraceHighlight, SearchMatch);
+  CopyIfEmpty(CodeFoldingTree, PlainText);
+  CopyIfEmpty(DiffAddition, PlainText);
+  CopyIfEmpty(DiffDeletion, PlainText);
+  CopyIfEmpty(DiffMove, PlainText);
+  CopyIfEmpty(FoldedCode, PlainText);
+  CopyIfEmpty(LineHighlight, PlainText);
+  CopyIfEmpty(LineNumber, RightMargin);
+  CopyIfEmpty(ModifiedLine, PlainText);
+  CopyIfEmpty(SyncEditBackground, MarkedBlock);
+  CopyIfEmpty(SyncEditHighlight, MarkedBlock);
+
+  if IsEmpty(ATheme[PlainText]) then
+  begin
+    ATheme[PlainText].Bold := False;
+    ATheme[PlainText].Italic := False;
+    ATheme[PlainText].Underline := False;
+    ATheme[PlainText].DefaultForeground := False;
+    ATheme[PlainText].DefaultBackground := False;
+    if Trim(ATheme[PlainText].ForegroundColorNew) = '' then
+      ATheme[PlainText].ForegroundColorNew := ColorToString(clBlack);
+    if Trim(ATheme[PlainText].BackgroundColorNew) = '' then
+      ATheme[PlainText].BackgroundColorNew := ColorToString(clWhite);
+  end;
+
+  for Element := Low(TIDEHighlightElements) to High(TIDEHighlightElements) do
+    if IsEmpty(ATheme[Element]) then
+      ATheme[Element] := ATheme[PlainText];
+end;
+
+function RegReadBoolValue(const RegPath, ValueName: string;
+  Default: Boolean): Boolean;
+var
+  Reg: TRegistry;
+  Text: string;
+  Value: Integer;
+begin
+  Result := Default;
+  Reg := TRegistry.Create;
+  try
+    Reg.RootKey := HKEY_CURRENT_USER;
+    if not Reg.OpenKeyReadOnly(RegPath) then
+      Exit;
+    try
+      Text := Reg.ReadString(ValueName);
+      Result := ParseThemeBool(Text);
+    except
+      try
+        Value := Reg.ReadInteger(ValueName);
+        Result := Value <> 0;
+      except
+        Result := Default;
+      end;
+    end;
+  finally
+    Reg.Free;
+  end;
+end;
 
 function ExistDelphiIDEThemeToImport(ADelphiVersionData: TDelphiVersionData): Boolean;
 begin
@@ -554,6 +651,42 @@ begin
     IDEHighlightElementsAttributesNames[TIDEHighlightElementsAttributes.DefaultBackground]), 'True') = 0;
 end;
 
+{$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
+procedure ImportLegacyIDEThemeFromReg(var ATheme: TIDETheme;
+  ADelphiVersionData: TDelphiVersionData; const HighlightRoot: string);
+var
+  Element: TIDEHighlightElements;
+  KeyPath, SubKey: string;
+  ColorIndex: Integer;
+begin
+  for Element := Low(TIDEHighlightElements) to High(TIDEHighlightElements) do
+    if DelphiVersionNumbers[ADelphiVersionData.Version] >= IDEHighlightElementsMinVersion[Element] then
+    begin
+      SubKey := RegHighlightElementName(ADelphiVersionData, Element);
+      KeyPath := Format('%s\%s\%s', [ADelphiVersionData.RegKey, HighlightRoot, SubKey]);
+
+      if RegReadInt(KeyPath, 'Foreground Color', ColorIndex, HKEY_CURRENT_USER) then
+      begin
+        if (ColorIndex < 0) or (ColorIndex >= DelphiOldColorsCount) then
+          ColorIndex := 0;
+        ATheme[Element].ForegroundColorNew := ColorToString(DelphiOldColorsList[ColorIndex]);
+      end;
+      if RegReadInt(KeyPath, 'Background Color', ColorIndex, HKEY_CURRENT_USER) then
+      begin
+        if (ColorIndex < 0) or (ColorIndex >= DelphiOldColorsCount) then
+          ColorIndex := 0;
+        ATheme[Element].BackgroundColorNew := ColorToString(DelphiOldColorsList[ColorIndex]);
+      end;
+
+      ATheme[Element].Bold := RegReadBoolValue(KeyPath, 'Bold', False);
+      ATheme[Element].Italic := RegReadBoolValue(KeyPath, 'Italic', False);
+      ATheme[Element].Underline := RegReadBoolValue(KeyPath, 'Underline', False);
+      ATheme[Element].DefaultForeground := RegReadBoolValue(KeyPath, 'Default Foreground', False);
+      ATheme[Element].DefaultBackground := RegReadBoolValue(KeyPath, 'Default Background', False);
+    end;
+end;
+{$ENDIF}
+
 procedure ImportDelphiIDEThemeFromReg(var ATheme: TIDETheme; ADelphiVersionData: TDelphiVersionData; LoadDefaults: Boolean = True);
 var
   Element: TIDEHighlightElements;
@@ -561,6 +694,20 @@ var
 begin
   if LoadDefaults then
     LoadThemeFromXMLFile(DefaultTheme, ExtractFilePath(ParamStr(0)) + 'default\Default.theme.xml');
+
+{$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
+  if DelphiIsOldVersion(ADelphiVersionData) then
+  begin
+    ImportLegacyIDEThemeFromReg(ATheme, ADelphiVersionData, 'Editor\Highlight');
+    if LoadDefaults then
+      for Element := Low(TIDEHighlightElements) to High(TIDEHighlightElements) do
+        if (DelphiVersionNumbers[ADelphiVersionData.Version] < IDEHighlightElementsMinVersion[Element]) and
+          (Trim(ATheme[Element].ForegroundColorNew) = '') then
+          ATheme[Element] := DefaultTheme[Element];
+    FillMissingThemeElements(ATheme);
+    Exit;
+  end;
+{$ENDIF}
 
   for Element in [Low(TIDEHighlightElements) .. High(TIDEHighlightElements)] do
   begin
@@ -588,12 +735,22 @@ begin
         ATheme[Element].BackgroundColorNew := DefaultTheme[Element].BackgroundColorNew;
       end;
   end;
+  FillMissingThemeElements(ATheme);
 end;
 
 procedure ImportDelphiIDEThemeFromRegExt(var ATheme: TIDETheme; ADelphiVersionData: TDelphiVersionData);
 var
   Element: TIDEHighlightElements;
 begin
+{$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
+  if DelphiIsOldVersion(ADelphiVersionData) then
+  begin
+    ImportLegacyIDEThemeFromReg(ATheme, ADelphiVersionData, 'Editor\DelphiTheme\Highlight');
+    FillMissingThemeElements(ATheme);
+    Exit;
+  end;
+{$ENDIF}
+
   for Element in [Low(TIDEHighlightElements) .. High(TIDEHighlightElements)] do
   begin
     if DelphiVersionNumbers[ADelphiVersionData.Version] >= IDEHighlightElementsMinVersion[Element] then
@@ -617,12 +774,14 @@ begin
       ATheme[Element].BackgroundColorNew := 'clDefault';
     end;
   end;
+  FillMissingThemeElements(ATheme);
 end;
 
 function SaveDelphiIDEThemeToRegFile(ADelphiVersionData : TDelphiVersionData; const ATheme: TIDETheme; Path, Name: string): TFileName;
 var
   Element: TIDEHighlightElements;
   RegFile: TStringList;
+  SubKey: string;
   {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
   Indexb: Integer;
   Indexf: Integer;
@@ -653,7 +812,11 @@ begin
     for Element in [Low(TIDEHighlightElements) .. High(TIDEHighlightElements)] do
       if DelphiVersionNumbers[ADelphiVersionData.Version] >= IDEHighlightElementsMinVersion[Element] then
       begin
-        RegFile.Add(Format('[HKEY_CURRENT_USER%s\Editor\Highlight\%s]', [ADelphiVersionData.RegKey, IDEHighlightElementsNames[Element]]));
+        SubKey := RegHighlightElementName(ADelphiVersionData, Element);
+        RegFile.Add(Format('[HKEY_CURRENT_USER%s\Editor\Highlight\%s]', [ADelphiVersionData.RegKey, SubKey]));
+        RegFile.Add(Format('"Bold"="%s"', [BoolToStr(ATheme[Element].Bold, True)]));
+        RegFile.Add(Format('"Italic"="%s"', [BoolToStr(ATheme[Element].Italic, True)]));
+        RegFile.Add(Format('"Underline"="%s"', [BoolToStr(ATheme[Element].Underline, True)]));
         RegFile.Add(Format('"Default Foreground"="%s"', [BoolToStr(ATheme[Element].DefaultForeground, True)]));
         RegFile.Add(Format('"Default Background"="%s"', [BoolToStr(ATheme[Element].DefaultBackground, True)]));
 
@@ -671,15 +834,12 @@ begin
           Indexf := GetIndexClosestColor(StringToColor(ATheme[Element].ForegroundColorNew));
           Indexb := GetIndexClosestColor(StringToColor(ATheme[Element].BackgroundColorNew));
 
-          RegFile.Add(Format('"Foreground Color"=dword:%x', [Indexf]));
-          RegFile.Add(Format('"Background Color"=dword:%x', [Indexb]));
+          RegFile.Add(Format('"Foreground Color"=dword:%.8x', [Indexf]));
+          RegFile.Add(Format('"Background Color"=dword:%.8x', [Indexb]));
         end
         else
         begin
         {$ENDIF}
-          RegFile.Add(Format('"Bold"="%s"', [BoolToStr(ATheme[Element].Bold, True)]));
-          RegFile.Add(Format('"Italic"="%s"', [BoolToStr(ATheme[Element].Italic, True)]));
-          RegFile.Add(Format('"Underline"="%s"', [BoolToStr(ATheme[Element].Underline, True)]));
           RegFile.Add(Format('"Foreground Color New"="%s"', [ATheme[Element].ForegroundColorNew]));
           RegFile.Add(Format('"Background Color New"="%s"', [ATheme[Element].BackgroundColorNew]));
         {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
@@ -702,31 +862,12 @@ var
   Indexb, Indexf: Integer;
   {$ENDIF}
   Reg: TRegistry;
-  sKey: String;
+  sKey, SubKey: String;
 begin
   Result := False;
   Reg := TRegistry.Create;
   try
     Reg.RootKey := HKEY_CURRENT_USER;
-    {
-      Windows Registry Editor Version 5.00
-      [HKEY_CURRENT_USER\Software\Borland\Delphi\7.0\Editor\Highlight]
-
-      [HKEY_CURRENT_USER\Software\Borland\Delphi\7.0\Editor\Highlight\Assembler]
-      "Bold"="False"
-      "Italic"="False"
-      "Underline"="False"
-      "Default Foreground"="False"
-      "Default Background"="False"
-      "Foreground Color New"="$001E1EE8"
-      "Background Color New"="$00272727"
-    }
-    {
-      RegFile.Add('Windows Registry Editor Version 5.00');
-      RegFile.Add('');
-      RegFile.Add(Format('[HKEY_CURRENT_USER%s\Editor\Highlight]',[DelphiRegPaths[DelphiVersion]]));
-      RegFile.Add('');
-    }
 
     if DelphiVersionNumbers[DelphiVersion.Version] >= DelphiVersionNumbers[TDelphiVersions.Delphi10Sydney] then
       sKey := '%s\Editor\Highlight\Custom Themes\' + ThemeName + '\%s'
@@ -736,62 +877,34 @@ begin
     for Element in [Low(TIDEHighlightElements) .. High(TIDEHighlightElements)] do
       if DelphiVersionNumbers[DelphiVersion.Version] >= IDEHighlightElementsMinVersion[Element] then
       begin
-        if Reg.OpenKey(Format(sKey, [DelphiVersion.RegKey, IDEHighlightElementsNames[Element]]), True) then
+        SubKey := RegHighlightElementName(DelphiVersion, Element);
+        if Reg.OpenKey(Format(sKey, [DelphiVersion.RegKey, SubKey]), True) then
         begin
+          Reg.WriteString('Bold', BoolToStr(IDETheme[Element].Bold, True));
+          Reg.WriteString('Italic', BoolToStr(IDETheme[Element].Italic, True));
+          Reg.WriteString('Underline', BoolToStr(IDETheme[Element].Underline, True));
           Reg.WriteString('Default Foreground', BoolToStr(IDETheme[Element].DefaultForeground, True));
           Reg.WriteString('Default Background', BoolToStr(IDETheme[Element].DefaultBackground, True));
 
-
-          // RegFile.Add(Format('[HKEY_CURRENT_USER%s\Editor\Highlight\%s]',[DelphiRegPaths[DelphiVersion],IDEHighlightElementsNames[Element]]));
-          // RegFile.Add(Format('"Default Foreground"="%s"',[BoolToStr(ATheme[Element].DefaultForeground,True)]));
-          // RegFile.Add(Format('"Default Background"="%s"',[BoolToStr(ATheme[Element].DefaultBackground,True)]));
-
           {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
-          if DelphiIsOldVersion(ADelphiVersionData) then
+          if DelphiIsOldVersion(DelphiVersion) then
           begin
-            {
-              [HKEY_CURRENT_USER\Software\Borland\Delphi\5.0\Editor\Highlight\Search match]
-              "Foreground Color"=dword:0000000c
-              "Background Color"=dword:00000007
-              "Default Foreground"="False"
-              "Default Background"="False"
-            }
-
-            Indexf := GetIndexClosestColor(StringToColor(ATheme[Element].ForegroundColorNew));
-            Indexb := GetIndexClosestColor(StringToColor(ATheme[Element].BackgroundColorNew));
-            {
-              RegFile.Add(Format('"Foreground Color"=dword:%x',[Indexf]));
-              RegFile.Add(Format('"Background Color"=dword:%x',[Indexb]));
-            }
+            Indexf := GetIndexClosestColor(StringToColor(IDETheme[Element].ForegroundColorNew));
+            Indexb := GetIndexClosestColor(StringToColor(IDETheme[Element].BackgroundColorNew));
             Reg.WriteInteger('Foreground Color', Indexf);
             Reg.WriteInteger('Background Color', Indexb);
           end
           else
           begin
           {$ENDIF}
-            Reg.WriteString('Bold', BoolToStr(IDETheme[Element].Bold, True));
-            Reg.WriteString('Italic', BoolToStr(IDETheme[Element].Italic, True));
-            Reg.WriteString('Underline', BoolToStr(IDETheme[Element].Underline, True));
             Reg.WriteString('Foreground Color New', IDETheme[Element].ForegroundColorNew);
             Reg.WriteString('Background Color New', IDETheme[Element].BackgroundColorNew);
-            {
-              RegFile.Add(Format('"Bold"="%s"',[BoolToStr(ATheme[Element].Bold,True)]));
-              RegFile.Add(Format('"Italic"="%s"',[BoolToStr(ATheme[Element].Italic,True)]));
-              RegFile.Add(Format('"Underline"="%s"',[BoolToStr(ATheme[Element].Underline,True)]));
-              RegFile.Add(Format('"Foreground Color New"="%s"',[ATheme[Element].ForegroundColorNew]));
-              RegFile.Add(Format('"Background Color New"="%s"',[ATheme[Element].BackgroundColorNew]));
-            }
           {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
           end;
           {$ENDIF}
           Result := True;
         end;
-
-        // RegFile.Add('');
       end;
-
-    // Result:=Format('%s%s_%s.reg',[IncludeTrailingPathDelimiter(Path),Name,DelphiVersionsNames[DelphiVersion]]);
-    // RegFile.SaveToFile(Result,TEncoding.Unicode);
   finally
     Reg.Free;
   end;

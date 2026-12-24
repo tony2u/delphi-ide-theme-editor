@@ -31,7 +31,7 @@ uses
 const
   HelpInsightPaths: array [TDelphiVersions] of string = (
 {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
-    '', '',
+    '', '', '',
 {$ENDIF}
     '',
     '\ObjRepos',

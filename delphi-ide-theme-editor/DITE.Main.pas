@@ -68,6 +68,7 @@ uses
   Windows, Messages, SysUtils, Variants, Classes, Graphics, Controls, Forms, DITE.ColorPanel,
   Dialogs, ImgList, StdCtrls, ComCtrls, ExtCtrls, SynEditHighlighter, DITE.SupportedIDEs, DITE.ColorSelector,
   SynHighlighterPas, SynEdit, SynMemo, DITE.DelphiVersions, DITE.DelphiIDEHighlight, DITE.LazarusVersions, Vcl.ActnPopup, DITE.AppMethodVersions,
+  DITE.StudioVersions, DITE.StudioThemes,
   pngimage, DITE.Settings, ExtDlgs, Menus, SynEditExport, SynExportHTML, Generics.Defaults, Generics.Collections, Vcl.ActnList,
   Vcl.PlatformDefaultStyleActnCtrls, System.Actions, Vcl.Styles.Fixes, Vcl.Styles.NC,
   Vcl.ActnMan, System.ImageList, SynEditCodeFolding, Vcl.ControlList,
@@ -409,11 +410,8 @@ end;
 
 procedure TFrmMain.ActionImportThemeRegUpdate(Sender: TObject);
 begin
-  TAction(Sender).Enabled := (IDEData.IDEType = TSupportedIDEs.DelphiIDE)
-  {$IFDEF DELPHI_OLDER_VERSIONS_SUPPORT}
-   and not DelphiIsOldVersion(IDEData)
-  {$ENDIF}
-   ;
+  TAction(Sender).Enabled := (IDEData.IDEType = TSupportedIDEs.DelphiIDE) or
+    (IDEData.IDEType in [TSupportedIDEs.D6StudioIDE, TSupportedIDEs.RAD6StudioIDE]);
 end;
 
 procedure TFrmMain.ActionSaveAsExecute(Sender: TObject);
@@ -464,7 +462,8 @@ end;
 procedure TFrmMain.ActionSetDefaultThemeUpdate(Sender: TObject);
 begin
   TAction(Sender).Enabled := (IDEData.IDEType = TSupportedIDEs.DelphiIDE);
-  TAction(Sender).Visible := (DelphiVersionNumbers[IDEData.Version] < DelphiVersionNumbers[TDelphiVersions.Delphi10Sydney])
+  TAction(Sender).Visible := (IDEData.IDEType = TSupportedIDEs.DelphiIDE) and
+    (DelphiVersionNumbers[IDEData.Version] < DelphiVersionNumbers[TDelphiVersions.Delphi10Sydney])
 end;
 
 procedure TFrmMain.ApplicationEvents1Idle(Sender: TObject; var Done: Boolean);
@@ -500,6 +499,11 @@ begin
         MsgBox('Error setting theme')
     else if IDEData.IDEType = TSupportedIDEs.SMSIDE then
       if ApplySMSIDETheme(FCurrentTheme, EditThemeName.Text) then
+        MsgBox('The theme was successfully applied')
+      else
+        MsgBox('Error setting theme')
+    else if IDEData.IDEType in [TSupportedIDEs.D6StudioIDE, TSupportedIDEs.RAD6StudioIDE] then
+      if ApplyStudioIDETheme(IDEData, FCurrentTheme, FDITEThemes[clThemes.ItemIndex].Name) then
         MsgBox('The theme was successfully applied')
       else
         MsgBox('Error setting theme');
@@ -545,6 +549,13 @@ begin
         else if IDEData.IDEType = TSupportedIDEs.SMSIDE then
         begin
           if SetSMSIDEFont(CbIDEFonts.Text, UpDownFontSize.Position) then
+            MsgBox('The font was successfully applied')
+          else
+            MsgBox('Error setting font');
+        end
+        else if IDEData.IDEType in [TSupportedIDEs.D6StudioIDE, TSupportedIDEs.RAD6StudioIDE] then
+        begin
+          if SetStudioIDEFont(IDEData, CbIDEFonts.Text, UpDownFontSize.Position) then
             MsgBox('The font was successfully applied')
           else
             MsgBox('Error setting font');
@@ -743,16 +754,30 @@ begin
       if MessageDlg(Format('Do you want import the current theme from  the "%s" IDE?', [IDEData.Name]), mtConfirmation, [mbYes, mbNo], 0) = mrYes
       then
       begin
-        if not ExistDelphiIDEThemeToImport(IDEData) then
+        if IDEData.IDEType in [TSupportedIDEs.D6StudioIDE, TSupportedIDEs.RAD6StudioIDE] then
         begin
-          MsgBox(Format('The "%s" IDE has not themes stored in the windows registry?', [IDEData.Name]));
-          Exit;
+          if not ImportStudioIDEThemeFromIni(ImpTheme, IDEData, ThemeName) then
+          begin
+            MsgBox(Format('The "%s" IDE has no user editor theme selected in D6Studio.ini. ' +
+              'Select a user theme in the IDE first, or apply a DITE theme and import it back.', [IDEData.Name]));
+            Exit;
+          end;
+        end
+        else
+        begin
+          if not ExistDelphiIDEThemeToImport(IDEData) then
+          begin
+            MsgBox(Format('The "%s" IDE has not themes stored in the windows registry?', [IDEData.Name]));
+            Exit;
+          end;
+
+          ThemeName := InputBox('Import Delphi IDE Theme', 'Enter the name for the theme to import', '');
+          if ThemeName <> '' then
+            ImportDelphiIDEThemeFromReg(ImpTheme, IDEData);
         end;
 
-        ThemeName := InputBox('Import Delphi IDE Theme', 'Enter the name for the theme to import', '');
         if ThemeName <> '' then
         begin
-          ImportDelphiIDEThemeFromReg(ImpTheme, IDEData);
           if IsValidDelphiIDETheme(ImpTheme) then
           begin
             FCurrentTheme := ImpTheme;
@@ -1047,6 +1072,7 @@ begin
 
   IDEsList := TList<TDelphiVersionData>.Create;
   FillListDelphiVersions(IDEsList);
+  FillListStudioVersions(IDEsList);
 
   if IsLazarusInstalled then
     FillListLazarusVersions(IDEsList);
@@ -1474,7 +1500,8 @@ var
 begin
   if ComboBoxExIDEs.ItemIndex >= 0 then
   begin
-    if IDEData.IDEType = TSupportedIDEs.DelphiIDE then
+    if IDEData.IDEType in [TSupportedIDEs.DelphiIDE, TSupportedIDEs.D6StudioIDE,
+      TSupportedIDEs.RAD6StudioIDE] then
       DelphiVersion := IDEData.Version
     else
       // if IDEType=TSupportedIDEs.LazarusIDE then
@@ -1490,13 +1517,17 @@ begin
     if IDEData.IDEType = TSupportedIDEs.DelphiIDE then
       UpDownFontSize.Position := GetDelphiIDEFontSize(IDEData)
     else if IDEData.IDEType = TSupportedIDEs.LazarusIDE then
-      UpDownFontSize.Position := GetLazarusIDEFontSize;
+      UpDownFontSize.Position := GetLazarusIDEFontSize
+    else if IDEData.IDEType in [TSupportedIDEs.D6StudioIDE, TSupportedIDEs.RAD6StudioIDE] then
+      UpDownFontSize.Position := GetStudioIDEFontSize(IDEData);
 
     if CbIDEFonts.Items.Count > 0 then
       if IDEData.IDEType = TSupportedIDEs.DelphiIDE then
         CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetDelphiIDEFontName(IDEData))
       else if IDEData.IDEType = TSupportedIDEs.LazarusIDE then
-        CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetLazarusIDEFontName);
+        CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetLazarusIDEFontName)
+      else if IDEData.IDEType in [TSupportedIDEs.D6StudioIDE, TSupportedIDEs.RAD6StudioIDE] then
+        CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetStudioIDEFontName(IDEData));
 
     CbIDEFontsChange(nil);
     BtnApplyFont.Enabled := False;
@@ -1633,7 +1664,8 @@ begin
   if not FLoading and (ComboBoxExIDEs.ItemIndex >= 0) then
   begin
     CurrentThemeName := '';
-    if IDEData.IDEType = TSupportedIDEs.DelphiIDE then
+    if IDEData.IDEType in [TSupportedIDEs.DelphiIDE, TSupportedIDEs.D6StudioIDE,
+      TSupportedIDEs.RAD6StudioIDE] then
       DelphiVersion := IDEData.Version
     else
       // if IDEType=TSupportedIDEs.LazarusIDE then
@@ -1666,6 +1698,11 @@ begin
     begin
       UpDownFontSize.Position := GetSMSIDEFontSize;
       CurrentThemeName := GetSMSIDEThemeName;
+    end
+    else if IDEData.IDEType in [TSupportedIDEs.D6StudioIDE, TSupportedIDEs.RAD6StudioIDE] then
+    begin
+      UpDownFontSize.Position := GetStudioIDEFontSize(IDEData);
+      CurrentThemeName := GetStudioIDEThemeName(IDEData);
     end;
 
     if CbIDEFonts.Items.Count > 0 then
@@ -1674,7 +1711,9 @@ begin
       else if IDEData.IDEType = TSupportedIDEs.LazarusIDE then
         CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetLazarusIDEFontName)
       else if IDEData.IDEType = TSupportedIDEs.SMSIDE then
-        CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetSMSIDEFontName);
+        CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetSMSIDEFontName)
+      else if IDEData.IDEType in [TSupportedIDEs.D6StudioIDE, TSupportedIDEs.RAD6StudioIDE] then
+        CbIDEFonts.ItemIndex := CbIDEFonts.Items.IndexOf(GetStudioIDEFontName(IDEData));
 
     CbIDEFontsChange(nil);
     BtnApplyFont.Enabled := False;

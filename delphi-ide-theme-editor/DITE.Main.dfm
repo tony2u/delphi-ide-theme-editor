@@ -225,8 +225,6 @@ object FrmMain: TFrmMain
     CodeFolding.GutterShapeSize = 11
     CodeFolding.CollapsedLineColor = clGrayText
     CodeFolding.FolderBarLinesColor = clGrayText
-    CodeFolding.IndentGuidesColor = clGray
-    CodeFolding.IndentGuides = True
     CodeFolding.ShowCollapsedLine = False
     CodeFolding.ShowHintMark = True
     UseCodeFolding = False
@@ -268,7 +266,6 @@ object FrmMain: TFrmMain
     ReadOnly = True
     OnGutterClick = SynEditCodeGutterClick
     OnSpecialLineColors = SynEditCodeSpecialLineColors
-    FontSmoothing = fsmNone
   end
   object BtnSelForColor: TButton
     Left = 455
@@ -494,9 +491,6 @@ object FrmMain: TFrmMain
     Top = 107
   end
   object SynPasSyn1: TSynPasSyn
-    Options.AutoDetectEnabled = False
-    Options.AutoDetectLineLimit = 0
-    Options.Visible = False
     Left = 348
     Top = 227
   end
@@ -1357,7 +1351,7 @@ object FrmMain: TFrmMain
       OnUpdate = ActionExoLazarusClrSchUpdate
     end
     object ActionImportThemeReg: TAction
-      Caption = 'Import current IDE Theme from registry'
+      Caption = 'Import current IDE theme'
       OnExecute = ActionImportThemeRegExecute
       OnUpdate = ActionImportThemeRegUpdate
     end
