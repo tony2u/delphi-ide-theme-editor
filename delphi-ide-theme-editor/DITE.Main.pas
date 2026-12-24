@@ -1,4 +1,4 @@
-﻿// **************************************************************************************************
+// **************************************************************************************************
 //
 // Unit DITE.Main
 // Main Form  for the Delphi IDE Theme Editor
@@ -470,10 +470,10 @@ procedure TFrmMain.ApplicationEvents1Idle(Sender: TObject; var Done: Boolean);
 begin
  if not FThemesLoaded then
  begin
+   FThemesLoaded := True;
    LoadThemes;
    ComboBoxExIDEs.ItemIndex := 0;
    ComboBoxExIDEsChange(ComboBoxExIDEs);
-   FThemesLoaded := True;
  end;
 end;
 
@@ -1459,9 +1459,11 @@ procedure TFrmMain.LoadValuesElements;
 var
   Element: TIDEHighlightElements;
 begin
-  if ComboBoxExIDEs.ItemIndex >= 0 then
+  if (ComboBoxExIDEs.ItemIndex >= 0) and (CbElement.ItemIndex >= 0) then
   begin
     Element := TIDEHighlightElements(CbElement.Items.Objects[CbElement.ItemIndex]);
+    if Trim(FCurrentTheme[Element].ForegroundColorNew) = '' then
+      Exit;
     CblForeground.Selected := StringToColor(FCurrentTheme[Element].ForegroundColorNew);
     CblBackground.Selected := StringToColor(FCurrentTheme[Element].BackgroundColorNew);
 
@@ -1731,6 +1733,11 @@ begin
 
     if (clThemes.ItemIndex <> -1) and (CbElement.Items.Count > 0) then
     begin
+      if (clThemes.ItemIndex >= 0) and (clThemes.ItemIndex < FDITEThemes.Count) then
+      begin
+        FCurrentTheme := FDITEThemes[clThemes.ItemIndex].Theme;
+        EditThemeName.Text := FDITEThemes[clThemes.ItemIndex].Name;
+      end;
       CbElement.ItemIndex := 0;
       LoadValuesElements;
     end;
