@@ -25,11 +25,12 @@ interface
 
 type
   TSupportedIDEs = (DelphiIDE, LazarusIDE, SMSIDE, AppMethodIDE,
-    D6StudioIDE, RAD6StudioIDE);
+    D6StudioIDE, D7StudioIDE, RAD6StudioIDE);
 
 const
+  StudioIDEs = [TSupportedIDEs.D6StudioIDE, TSupportedIDEs.D7StudioIDE, TSupportedIDEs.RAD6StudioIDE];
   ListSupportedIDEs: array [TSupportedIDEs] of string = ('Delphi IDE', 'Lazarus IDE',
-    'Smart Mobile Studio IDE', 'AppMethod IDE', 'D6 Studio', 'RAD Studio 6');
+    'Smart Mobile Studio IDE', 'AppMethod IDE', 'D6 Studio', 'D7 Studio', 'RAD Studio 6');
 
 implementation
 

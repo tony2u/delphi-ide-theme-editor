@@ -1,7 +1,7 @@
 // **************************************************************************************************
 //
 // Unit DITE.StudioVersions
-// Detects the D6 Studio and RAD Studio 6 IDEs and their settings files
+// Detects the D6 Studio, D7 Studio and RAD Studio 6 IDEs and their settings files
 // for the Delphi IDE Theme Editor
 //
 // The contents of this file are subject to the Mozilla Public License Version 1.1 (the "License");
@@ -74,7 +74,7 @@ begin
   VersionData := TDelphiVersionData.Create;
   try
     // Delphi 7 gives the editor a true-colour palette and Delphi 6's 28 elements,
-    // which is the closest match to D6 Studio's own editor theme model.
+    // which is the closest match to the Studio editor theme model.
     VersionData.Version := TDelphiVersions.Delphi7;
     VersionData.Path := AFileName;
     VersionData.Name := AName;
@@ -94,6 +94,10 @@ begin
     FindInstalledFile('\Software\Borland\Delphi\6.0', 'D6Studio.exe'),
     TSupportedIDEs.D6StudioIDE);
 
+  AddStudioVersion(AList, 'D7 Studio',
+    FindInstalledFile('\Software\Borland\Delphi\7.0', 'D7Studio.exe'),
+    TSupportedIDEs.D7StudioIDE);
+
   AddStudioVersion(AList, 'RAD Studio 6',
     FindInstalledFile('\Software\Borland\C++Builder\6.0', 'RAD6Studio.exe'),
     TSupportedIDEs.RAD6StudioIDE);
@@ -101,12 +105,21 @@ end;
 
 function GetStudioSettingsFile(ADelphiVersionData: TDelphiVersionData): string;
 var
-  Dir: string;
+  Dir, IniName: string;
 begin
-  Dir := GetEnvironmentVariable('D6S_HOME');
+  if ADelphiVersionData.IDEType = TSupportedIDEs.D7StudioIDE then
+  begin
+    Dir := GetEnvironmentVariable('D7S_HOME');
+    IniName := 'D7Studio.ini';
+  end
+  else
+  begin
+    Dir := GetEnvironmentVariable('D6S_HOME');
+    IniName := 'D6Studio.ini';
+  end;
   if Dir = '' then
     Dir := ExtractFilePath(ADelphiVersionData.Path);
-  Result := IncludeTrailingPathDelimiter(Dir) + 'D6Studio.ini';
+  Result := IncludeTrailingPathDelimiter(Dir) + IniName;
 end;
 
 end.

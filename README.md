@@ -5,14 +5,14 @@
 </p>
 
 
-The Delphi IDE Theme Editor (DITE) is a tool to customize the **syntax color highlighting** in <a href='https://www.embarcadero.com/products/delphi'>Delphi (RAD Studio)</a>, <a href='http://www.lazarus.freepascal.org/'>Lazarus</a> and the modernized Delphi 6 / C++Builder 6 IDEs.
+The Delphi IDE Theme Editor (DITE) is a tool to customize the **syntax color highlighting** in <a href='https://www.embarcadero.com/products/delphi'>Delphi (RAD Studio)</a>, <a href='http://www.lazarus.freepascal.org/'>Lazarus</a> and the modernized Delphi 6, Delphi 7 and C++Builder 6 IDEs.
 
 
 ## Supported IDEs
 
 - Delphi 5, Delphi 6
 - C++Builder 6
-- D6 Studio, RAD Studio 6 (D6Studio / RAD6Studio)
+- D6 Studio, D7 Studio, RAD Studio 6
 - Delphi 7
 - RAD Studio 2005-2010
 - RAD Studio XE-XE8
@@ -46,15 +46,19 @@ Limitations of the original Delphi 6 / C++Builder 6 IDEs:
 - The IDE must be closed before applying a theme or font; DITE checks for a running process first.
 - VCL Themes (`Vcl.Themes`) are not required and are not used for Delphi 6 / C++Builder 6 syntax highlighting.
 
-## D6 Studio and RAD Studio 6
+## D6 Studio, D7 Studio and RAD Studio 6
 
-[D6 Studio](https://github.com/tony2u/d6studio) and [RAD Studio 6](https://github.com/tony2u/rad6studio) are modernized Delphi 6 / C++Builder 6 IDEs with a true-color Scintilla editor. They keep their editor themes in `D6Studio.ini` next to the IDE executable rather than in the registry, and they do not use VCL Themes for the code editor either.
+[D6 Studio](https://github.com/tony2u/d6studio), [D7 Studio](https://github.com/iznoguuud/d7studio) and [RAD Studio 6](https://github.com/tony2u/rad6studio) use a true-color Scintilla editor. DITE lists each installed Studio separately from the original Borland IDE. Settings are read from the INI file next to the Studio executable unless the corresponding environment variable redirects the settings folder.
+
+| Select IDE | Executable under the registered installation | Settings file | Settings folder override |
+| --- | --- | --- | --- |
+| D6 Studio | Delphi 6 `Bin\D6Studio.exe` | `D6Studio.ini` | `D6S_HOME` |
+| D7 Studio | Delphi 7 `Bin\D7Studio.exe` | `D7Studio.ini` | `D7S_HOME` |
+| RAD Studio 6 | C++Builder 6 `Bin\RAD6Studio.exe` | `D6Studio.ini` | `D6S_HOME` |
 
 Support details:
 
-- Automatic detection of `Bin\D6Studio.exe` (Delphi 6) and `Bin\RAD6Studio.exe` (C++Builder 6) from the installed Delphi 6 / C++Builder 6 registry roots.
-- Respects the `D6S_HOME` environment variable when it redirects the IDE settings folder.
-- Applying a DITE theme writes a user theme section to `D6Studio.ini`:
+- Applying a DITE theme writes a user theme section to the selected Studio's settings file:
 
   ```ini
   [Editor]
@@ -72,12 +76,12 @@ Support details:
 - Applying the editor font and font size (`Editor Font`, `Font Size` in `[Editor]`).
 - True-color themes are preserved; colors are not reduced to the 16-color palette.
 - If a DITE theme name conflicts with a built-in Studio theme name (`Light`, `Dark` or `Classic`), DITE saves it as `<name> (DITE)` to avoid shadowing the built-in theme.
-- If `D6Studio.ini` is located in a protected folder such as `Program Files`, DITE attempts a UAC-elevated copy when direct writing is denied.
+- If the settings file is in a protected folder such as `Program Files`, DITE attempts a UAC-elevated copy when direct writing is denied.
 
 Limitations:
 
-- DITE's editor UI exposes the 28 legacy syntax elements. D6 Studio / RAD Studio 6 have additional editor elements (type, routine, property, field, local variable, parameter, rainbow brackets, code lens, spelling, etc.); those extra elements are not edited individually in DITE and keep their Studio defaults or derived colors.
-- The IDE must be closed while applying a theme or font, otherwise Studio may overwrite `D6Studio.ini` on exit.
+- DITE's editor UI exposes the 28 legacy syntax elements. The Studio IDEs have additional editor elements (type, routine, property, field, local variable, parameter, rainbow brackets, code lens, spelling, etc.); those extra elements are not edited individually in DITE and keep their Studio defaults or derived colors.
+- Close the selected Studio before applying a theme or font so it picks up the new settings on startup.
 
 ![](https://github.com/RRUZ/delphi-ide-theme-editor/blob/master/delphi-ide-theme-editor/Site%20Images/DITE_Animated.gif)
 

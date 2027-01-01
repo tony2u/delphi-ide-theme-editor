@@ -1,11 +1,11 @@
 // **************************************************************************************************
 //
 // Unit DITE.StudioThemes
-// Reads and writes D6 Studio / RAD Studio 6 editor themes and fonts
+// Reads and writes D6 Studio, D7 Studio and RAD Studio 6 editor themes and fonts
 // for the Delphi IDE Theme Editor
 //
-// D6 Studio and RAD Studio 6 keep their editor colours in
-//   [Editor Theme\<name>]  of D6Studio.ini
+// The Studio IDEs keep their editor colours in
+//   [Editor Theme\<name>] of D6Studio.ini or D7Studio.ini
 // with one key per editor element in the form
 //   Fore,Back[,bold][,italic][,underline]
 // where a colour is #RRGGBB, a system colour name or "default".
@@ -70,7 +70,7 @@ type
   end;
 
 const
-  // The built-in Light, Dark and Classic schemes of D6 Studio / RAD Studio 6
+  // The built-in Light, Dark and Classic schemes of the Studio IDEs
   // (SdEditorThemes.pas). They are imported when the IDE uses a built-in theme.
   StudioBuiltinSchemes: array [0 .. 2] of TStudioBuiltinScheme = (
     (Name: 'Light'; Ground: $00FFFFFF; Text: $00000000;
@@ -98,7 +98,7 @@ const
      ErrFore: $00FFFFFF; ErrBack: $00000080;
      KeywordBold: False; CommentItalic: False));
 
-  // DITE element -> D6 Studio element key
+  // DITE element -> Studio element key
   DiteToStudioMap: array [0 .. 26] of TStudioElementMap = (
     (DiteElement: TIDEHighlightElements.Assembler; StudioKey: 'Assembler'),
     (DiteElement: TIDEHighlightElements.AttributeNames; StudioKey: 'Type'),
@@ -128,7 +128,7 @@ const
     (DiteElement: TIDEHighlightElements.Symbol; StudioKey: 'Symbol'),
     (DiteElement: TIDEHighlightElements.Whitespace; StudioKey: 'Blanks'));
 
-  // D6 Studio element key -> DITE element
+  // Studio element key -> DITE element
   StudioToDiteMap: array [0 .. 24] of TStudioElementMap = (
     (DiteElement: TIDEHighlightElements.Assembler; StudioKey: 'Assembler'),
     (DiteElement: TIDEHighlightElements.AttributeNames; StudioKey: 'Type'),
@@ -177,21 +177,24 @@ function SaveStudioIni(const FileName: string; Ini: TMemIniFile): Boolean;
 var
   Lines: TStringList;
   TempFile: string;
+  Contents: TBytes;
 begin
   Result := False;
   Lines := TStringList.Create;
   try
     Ini.GetStrings(Lines);
+    // Studio reads UTF-8 bytes; a BOM can hide the first section from its INI reader.
+    Contents := TEncoding.UTF8.GetBytes(Lines.Text);
     try
-      TFile.WriteAllText(FileName, Lines.Text, TEncoding.UTF8);
+      TFile.WriteAllBytes(FileName, Contents);
       Result := True;
     except
-      // D6Studio.ini usually lives under Program Files; elevate the copy when needed
+      // The settings file usually lives under Program Files; elevate the copy when needed.
       if not IsUACEnabled then
         raise;
-      TempFile := IncludeTrailingPathDelimiter(GetTempDirectory) + 'DITE_D6Studio.ini';
+      TempFile := TPath.GetTempFileName;
       try
-        TFile.WriteAllText(TempFile, Lines.Text, TEncoding.UTF8);
+        TFile.WriteAllBytes(TempFile, Contents);
         Result := RunAndWait(0, 'cmd.exe',
           Format('/c copy /Y "%s" "%s"', [TempFile, FileName]), True);
       finally

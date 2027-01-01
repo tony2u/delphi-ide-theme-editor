@@ -44,6 +44,8 @@ Var
 begin
   IDEsList := TObjectList<TDelphiVersionData>.Create;
   FillListDelphiVersions(IDEsList);
+  if IDEsList.Count = 0 then
+    FillListStudioVersions(IDEsList);
 
   if not IsSMSInstalled and not IsLazarusInstalled and (IDEsList.Count = 0) then
   begin
